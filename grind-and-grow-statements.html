@@ -1,0 +1,625 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Behind the Counter — Reading the Financial Statements</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600;9..144,700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --espresso:#2B1810;
+    --cream:#F5EBE0;
+    --latte:#E8D5C4;
+    --copper:#B87333;
+    --copper-dark:#96592A;
+    --sage:#5F7A52;
+    --sage-bg:#E4EBDF;
+    --cherry:#B33C33;
+    --cherry-bg:#F5DEDB;
+    --charcoal:#241812;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    background:var(--cream); color:var(--charcoal); font-family:'Inter',sans-serif;
+    min-height:100vh; -webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:760px; margin:0 auto; padding:0 20px 60px;}
+  .board{background:var(--espresso); color:var(--cream); padding:28px 20px 22px; margin:0 0 28px; position:relative; overflow:hidden;}
+  .board::after{content:""; position:absolute; inset:0; background:repeating-linear-gradient(0deg, rgba(255,255,255,.015) 0px, rgba(255,255,255,.015) 1px, transparent 1px, transparent 3px); pointer-events:none;}
+  .board-inner{max-width:760px; margin:0 auto; position:relative;}
+  .eyebrow{font-family:'IBM Plex Mono',monospace; font-size:12px; letter-spacing:.14em; text-transform:uppercase; color:var(--copper);}
+  h1.title{font-family:'Fraunces',serif; font-weight:700; font-size:clamp(28px,6vw,42px); margin:6px 0 4px; line-height:1.05;}
+  .subtitle{font-size:15px; color:var(--latte); max-width:56ch;}
+  .progress-row{display:flex; align-items:center; gap:10px; margin-top:18px; font-family:'IBM Plex Mono',monospace; font-size:12px; color:var(--latte);}
+  .progress-track{flex:1; height:6px; background:rgba(255,255,255,.15); border-radius:4px; overflow:hidden;}
+  .progress-fill{height:100%; background:var(--copper); width:0%; transition:width .5s ease;}
+  .screen{display:none;}
+  .screen.active{display:block; animation:fadeUp .4s ease;}
+  @keyframes fadeUp{from{opacity:0; transform:translateY(8px);} to{opacity:1; transform:translateY(0);}}
+  .card{background:#fff; border:1px solid var(--latte); border-radius:10px; padding:24px; margin-bottom:18px;}
+  h2.level-title{font-family:'Fraunces',serif; font-size:24px; margin:0 0 4px; color:var(--espresso);}
+  .level-tag{font-family:'IBM Plex Mono',monospace; font-size:11px; letter-spacing:.1em; text-transform:uppercase; color:var(--copper-dark); background:var(--latte); display:inline-block; padding:3px 9px; border-radius:5px; margin-bottom:10px;}
+  p{line-height:1.55; font-size:15px;}
+  .scenario{background:var(--cream); border-left:3px solid var(--copper); padding:12px 16px; border-radius:0 6px 6px 0; font-size:14.5px; margin:14px 0 20px;}
+  .costlist{list-style:none; padding:0; margin:0 0 18px; display:flex; flex-direction:column; gap:8px;}
+  .costitem{display:flex; align-items:center; justify-content:space-between; gap:10px; background:var(--cream); border:1px solid var(--latte); border-radius:8px; padding:10px 12px; flex-wrap:wrap;}
+  .costitem .name{font-size:14px; font-weight:500;}
+  .toggle-group{display:flex; gap:6px; flex-wrap:wrap;}
+  .toggle-btn{font-family:'IBM Plex Mono',monospace; font-size:11px; border:1px solid var(--latte); background:#fff; padding:6px 9px; border-radius:6px; cursor:pointer; color:var(--charcoal); transition:all .15s ease; white-space:nowrap;}
+  .toggle-btn.sel-1{background:var(--espresso); color:var(--cream); border-color:var(--espresso);}
+  .toggle-btn.sel-2{background:var(--copper); color:#fff; border-color:var(--copper);}
+  .toggle-btn.sel-3{background:var(--sage); color:#fff; border-color:var(--sage);}
+  .toggle-btn.sel-4{background:var(--cherry); color:#fff; border-color:var(--cherry);}
+  .field-row{display:flex; gap:14px; flex-wrap:wrap; margin:14px 0;}
+  .field{flex:1; min-width:170px;}
+  .field label{display:block; font-size:12.5px; font-weight:600; margin-bottom:5px; color:var(--espresso);}
+  .field input[type=number]{width:100%; font-family:'IBM Plex Mono',monospace; font-size:15px; padding:9px 10px; border:1.5px solid var(--latte); border-radius:7px; background:var(--cream); color:var(--charcoal);}
+  .field input:focus{outline:2px solid var(--copper); outline-offset:1px;}
+  .btn{font-family:'IBM Plex Mono',monospace; font-weight:600; font-size:13.5px; letter-spacing:.02em; padding:11px 22px; border-radius:7px; border:none; cursor:pointer; background:var(--copper); color:#fff; transition:background .15s ease, transform .1s ease;}
+  .btn:hover{background:var(--copper-dark);}
+  .btn:active{transform:scale(.98);}
+  .btn.secondary{background:var(--espresso);}
+  .btn.secondary:hover{background:#3a2418;}
+  .btn:disabled{opacity:.45; cursor:not-allowed;}
+  .feedback{margin-top:16px; padding:14px 16px; border-radius:8px; font-size:14.5px; line-height:1.5; display:none;}
+  .feedback.show{display:block; animation:fadeUp .3s ease;}
+  .feedback.correct{background:var(--sage-bg); border:1px solid var(--sage); color:#33472B;}
+  .feedback.incorrect{background:var(--cherry-bg); border:1px solid var(--cherry); color:#5E1E17;}
+  .feedback strong{display:block; margin-bottom:4px; font-family:'Fraunces',serif; font-size:15px;}
+  .actions{display:flex; gap:10px; margin-top:16px; flex-wrap:wrap;}
+  .obj-list{list-style:none; padding:0; margin:16px 0 0; display:flex; flex-direction:column; gap:8px;}
+  .obj-list li{display:flex; gap:10px; align-items:flex-start; font-size:14px; color:var(--latte);}
+  .obj-list li::before{content:"—"; color:var(--copper); flex-shrink:0;}
+  .obj-list.dark li{color:var(--charcoal);}
+  .score-pill{font-family:'IBM Plex Mono',monospace; font-size:12.5px; background:var(--espresso); color:var(--cream); padding:4px 10px; border-radius:20px; display:inline-block;}
+  footer.credit{text-align:center; font-size:12px; color:#8a7c6f; margin-top:30px; line-height:1.6;}
+  .results-hero{text-align:center; padding:10px 0 6px;}
+  .results-num{font-family:'Fraunces',serif; font-size:56px; color:var(--copper-dark);}
+  .results-of{font-family:'IBM Plex Mono',monospace; font-size:14px; color:#8a7c6f;}
+  .badge-row{display:flex; gap:10px; flex-wrap:wrap; justify-content:center; margin:18px 0;}
+  .badge{background:var(--sage-bg); border:1px solid var(--sage); color:#33472B; font-family:'IBM Plex Mono',monospace; font-size:12px; padding:6px 12px; border-radius:20px;}
+  .badge.miss{background:var(--cherry-bg); border-color:var(--cherry); color:#5E1E17;}
+  table.stmt-table{width:100%; border-collapse:collapse; margin:14px 0; font-size:13.5px;}
+  table.stmt-table th{font-family:'IBM Plex Mono',monospace; font-size:11px; text-transform:uppercase; letter-spacing:.05em; background:var(--espresso); color:var(--cream); padding:8px 10px; text-align:left;}
+  table.stmt-table td{padding:7px 10px; border-bottom:1px solid var(--latte);}
+  table.stmt-table td.num{text-align:right; font-family:'IBM Plex Mono',monospace;}
+  table.stmt-table tr.total td{font-weight:700; border-bottom:none; border-top:2px solid var(--espresso);}
+  /* statement chain diagram */
+  .chain-wrap{display:flex; justify-content:center; margin:6px 0 18px;}
+  .chain-box{transition:opacity .3s ease;}
+  @media (max-width:480px){ .card{padding:18px;} }
+</style>
+</head>
+<body>
+
+<div class="board">
+  <div class="board-inner">
+    <div class="eyebrow">An Accounting Learning Game</div>
+    <h1 class="title">Behind the Counter</h1>
+    <div class="subtitle">Run the numbers for the same coffee cart, one statement at a time — and see how the income statement, statement of owner's equity, balance sheet, and statement of cash flows all connect.</div>
+    <div class="progress-row">
+      <span id="progress-label">Week 0 of 5</span>
+      <div class="progress-track"><div class="progress-fill" id="progress-fill"></div></div>
+      <span class="score-pill" id="score-pill">Score: 0</span>
+    </div>
+  </div>
+</div>
+
+<div class="wrap">
+
+  <div class="screen active" id="screen-title">
+    <div class="card">
+      <div class="level-tag">Before you open the books</div>
+      <h2 class="level-title">Learning Objectives</h2>
+      <p>Your espresso cart just closed out its first full month. Rather than journal entries and T-accounts, this time you'll work directly with the four statements every business produces at month-end — and see how a single number, net income, threads through all of them. By the end, you will be able to:</p>
+      <ul class="obj-list dark">
+        <li>Identify the four core financial statements and what each one reports</li>
+        <li>Prepare a simple income statement and calculate net income</li>
+        <li>Prepare a statement of owner's equity and roll the equity balance forward</li>
+        <li>Prepare a classified balance sheet and confirm that it balances</li>
+        <li>Prepare a statement of cash flows and reconcile it to the ending cash balance on the balance sheet</li>
+      </ul>
+      <p style="margin-top:16px;">Five weeks, five short challenges. Every wrong answer comes back with the reasoning, not just a red mark.</p>
+      <div class="actions"><button class="btn" onclick="startGame()">Open the books →</button></div>
+    </div>
+  </div>
+
+  <div id="levels-container"></div>
+
+  <div class="screen" id="screen-results">
+    <div class="card results-hero">
+      <div class="level-tag">Month-end close</div>
+      <div class="results-num" id="final-score">0</div>
+      <div class="results-of">out of 100 points</div>
+      <p id="results-message" style="max-width:52ch; margin:14px auto 0;"></p>
+      <div class="badge-row" id="badge-row"></div>
+      <div class="actions" style="justify-content:center;"><button class="btn secondary" onclick="restartGame()">Reopen the books — restart</button></div>
+    </div>
+    <div class="card">
+      <h2 class="level-title" style="font-size:19px;">Cheat sheet — how the statements connect</h2>
+      <ul class="obj-list dark">
+        <li>Income Statement: Net income = Total revenue − Total expenses</li>
+        <li>Statement of Owner's Equity: Ending equity = Beginning equity + Net income − Withdrawals</li>
+        <li>Balance Sheet: Assets = Liabilities + Equity, where Equity is the ending balance from the equity statement</li>
+        <li>Statement of Cash Flows: Net change in cash = Operating + Investing + Financing activities</li>
+        <li>Ending cash on the cash flow statement must equal the Cash balance on the balance sheet — that's the tie-out that proves the books close cleanly</li>
+      </ul>
+    </div>
+  </div>
+
+  <footer class="credit">
+    Behind the Counter · built for MBA Core Accounting · no proprietary assets used<br>
+    Statement structure follows standard financial statement presentation as taught in standard financial accounting texts (e.g., Weygandt, Kimmel &amp; Kieso, <em>Financial Accounting</em>).
+  </footer>
+</div>
+
+<script>
+const state = { level:0, score:0, results:[] };
+const TOTAL_LEVELS = 5;
+
+function updateHeader(){
+  const pct = state.level<=0 ? 0 : (state.level>TOTAL_LEVELS ? 100 : ((state.level-1)/TOTAL_LEVELS)*100 + 10);
+  document.getElementById('progress-fill').style.width = Math.min(pct,100)+'%';
+  document.getElementById('progress-label').textContent =
+    state.level===0 ? 'Week 0 of 5 — orientation' :
+    state.level>TOTAL_LEVELS ? 'Month-end close' :
+    `Week ${state.level} of ${TOTAL_LEVELS}`;
+  document.getElementById('score-pill').textContent = 'Score: '+state.score;
+}
+function showScreen(id){
+  document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+  window.scrollTo({top:0, behavior:'smooth'});
+}
+function startGame(){ state.level=1; renderLevel(1); updateHeader(); }
+function restartGame(){
+  state.level=0; state.score=0; state.results=[];
+  document.getElementById('levels-container').innerHTML='';
+  showScreen('screen-title'); updateHeader();
+}
+function within(v,t,tol){ return Math.abs(v-t)<=tol; }
+function recordResult(label, ok, points){ state.results.push({label, ok}); if(ok) state.score += points; updateHeader(); }
+
+/* ---------------- statement chain diagram (signature element) ---------------- */
+function chainSVG(activeIndex){
+  // activeIndex: 0=none, 1=Income Stmt, 2=Equity Stmt, 3=Balance Sheet, 4=Cash Flows
+  const boxes = [
+    {label:'Income\nStatement', x:20},
+    {label:"Owner's Equity\nStatement", x:190},
+    {label:'Balance\nSheet', x:360},
+    {label:'Cash Flow\nStatement', x:530}
+  ];
+  const active = (i)=> activeIndex===i ? 1 : 0.35;
+  const boxFill = (i)=> activeIndex===i ? 'var(--copper)' : 'var(--latte)';
+  const textFill = (i)=> activeIndex===i ? '#fff' : 'var(--espresso)';
+  let svg = `<svg width="620" height="90" viewBox="0 0 620 90" style="max-width:100%;">`;
+  boxes.forEach((b,i)=>{
+    const n = i+1;
+    svg += `<g class="chain-box" style="opacity:${active(n)}">
+      <rect x="${b.x}" y="10" width="140" height="60" rx="8" fill="${boxFill(n)}" stroke="var(--espresso)" stroke-width="1.5"/>
+      <text x="${b.x+70}" y="36" text-anchor="middle" font-family="Inter, sans-serif" font-size="12" font-weight="600" fill="${textFill(n)}">${b.label.split('\\n')[0]}</text>
+      <text x="${b.x+70}" y="52" text-anchor="middle" font-family="Inter, sans-serif" font-size="12" font-weight="600" fill="${textFill(n)}">${b.label.split('\\n')[1]||''}</text>
+    </g>`;
+  });
+  // arrows 1->2, 2->3, 4->3
+  svg += `<polygon points="160,40 188,40 178,34 188,40 178,46" fill="none"/>`;
+  svg += `<line x1="160" y1="40" x2="185" y2="40" stroke="var(--espresso)" stroke-width="2"/><polygon points="185,35 195,40 185,45" fill="var(--espresso)"/>`;
+  svg += `<line x1="330" y1="40" x2="355" y2="40" stroke="var(--espresso)" stroke-width="2"/><polygon points="355,35 365,40 355,45" fill="var(--espresso)"/>`;
+  svg += `<line x1="530" y1="40" x2="505" y2="40" stroke="var(--espresso)" stroke-width="2"/><polygon points="505,35 495,40 505,45" fill="var(--espresso)"/>`;
+  svg += `</svg>`;
+  return svg;
+}
+function renderChain(containerId, activeIndex){
+  document.getElementById(containerId).innerHTML = chainSVG(activeIndex);
+}
+
+/* ================= LEVEL 1: The four statements ================= */
+function renderLevel1(){
+  const container = document.getElementById('levels-container');
+  const div = document.createElement('div');
+  div.className='screen'; div.id='screen-level-1';
+  div.innerHTML = `
+    <div class="card">
+      <div class="level-tag">Week 1 · Four statements, four jobs</div>
+      <h2 class="level-title">Which statement reports what?</h2>
+      <div class="chain-wrap" id="chain-1"></div>
+      <div class="scenario">Every business produces (at least) four statements at month-end. The <strong>Income Statement</strong> reports performance over the month. The <strong>Statement of Owner's Equity</strong> rolls the owner's stake forward. The <strong>Balance Sheet</strong> is a snapshot at month-end. The <strong>Statement of Cash Flows</strong> explains why the cash balance moved. Sort these eight items to the statement where they belong.</div>
+      <ul class="costlist" id="sort-list-1"></ul>
+      <div class="actions"><button class="btn" id="check-sort-btn-1" onclick="checkSort1()" disabled>Check my sorting</button></div>
+      <div class="feedback" id="feedback-sort-1"></div>
+      <div class="actions" id="l1-continue" style="display:none;"><button class="btn secondary" onclick="goToLevel(2)">Continue to Week 2 →</button></div>
+    </div>
+  `;
+  container.appendChild(div);
+  renderChain('chain-1', 0);
+
+  const items = [
+    {name:'Coffee Sales Revenue', type:'is'},
+    {name:'Rent Expense', type:'is'},
+    {name:"Owner's Withdrawals", type:'eq'},
+    {name:"Beginning Owner's Equity", type:'eq'},
+    {name:'Cash (ending balance)', type:'bs'},
+    {name:'Accounts Payable', type:'bs'},
+    {name:'Cash paid to purchase equipment', type:'cf'},
+    {name:'Cash borrowed from the bank', type:'cf'}
+  ];
+  const list = div.querySelector('#sort-list-1');
+  window.l1Answers = {}; window.l1Truth = items.map(it=>it.type);
+  const labels = {is:'Income Stmt', eq:'Equity Stmt', bs:'Balance Sheet', cf:'Cash Flows'};
+  items.forEach((item,i)=>{
+    const li = document.createElement('li');
+    li.className='costitem';
+    let btns = '';
+    Object.keys(labels).forEach((key,k)=>{
+      btns += `<button type="button" class="toggle-btn" data-type="${key}" onclick="setSort1(${i},'${key}','${item.type}')">${labels[key]}</button>`;
+    });
+    li.innerHTML = `<span class="name">${item.name}</span><div class="toggle-group">${btns}</div>`;
+    list.appendChild(li);
+  });
+}
+function setSort1(i, chosen, truth){
+  window.l1Answers[i] = {chosen, truth};
+  const list = document.getElementById('sort-list-1');
+  const btns = list.children[i].querySelectorAll('.toggle-btn');
+  const order = ['is','eq','bs','cf'];
+  btns.forEach(b=>{ b.classList.remove('sel-1','sel-2','sel-3','sel-4'); });
+  const idx = order.indexOf(chosen);
+  [...btns].find(b=>b.dataset.type===chosen).classList.add('sel-'+(idx+1));
+  const allAnswered = Object.keys(window.l1Answers).length === window.l1Truth.length;
+  document.getElementById('check-sort-btn-1').disabled = !allAnswered;
+}
+function checkSort1(){
+  let correct=0;
+  Object.values(window.l1Answers).forEach(a=>{ if(a.chosen===a.truth) correct++; });
+  const total = window.l1Truth.length;
+  const fb = document.getElementById('feedback-sort-1');
+  fb.classList.remove('correct','incorrect'); fb.classList.add('show', correct===total?'correct':'incorrect');
+  if(correct===total){
+    fb.innerHTML = `<strong>All eight correct.</strong> Revenue and expenses measure the month's performance (Income Statement). Owner contributions and withdrawals roll the equity balance forward (Equity Statement). Cash and Accounts Payable are point-in-time balances (Balance Sheet). Equipment purchases and loan proceeds are cash movements explained by the Statement of Cash Flows.`;
+    recordResult('The four statements', true, 12);
+  } else {
+    fb.innerHTML = `<strong>${correct} of ${total} correct.</strong> Ask "does this measure a month of activity, a running balance of equity, a snapshot at month-end, or a cash movement?" Your picks are still above if you'd like to revise them.`;
+    recordResult('The four statements', false, 4);
+  }
+  document.getElementById('l1-continue').style.display='flex';
+}
+
+/* ================= LEVEL 2: Income Statement ================= */
+function renderLevel2(){
+  const container = document.getElementById('levels-container');
+  const div = document.createElement('div');
+  div.className='screen'; div.id='screen-level-2';
+  div.innerHTML = `
+    <div class="card">
+      <div class="level-tag">Week 2 · The Income Statement</div>
+      <h2 class="level-title">Did the cart make money this month?</h2>
+      <div class="chain-wrap" id="chain-2"></div>
+      <div class="scenario">The Income Statement matches revenue earned this month against the expenses incurred to earn it. Here's the cart's activity:</div>
+      <table class="stmt-table">
+        <tr><th>Revenue</th><th class="num">Amount</th></tr>
+        <tr><td>Coffee sales</td><td class="num">$12,000</td></tr>
+        <tr><td>Catering sales</td><td class="num">$1,000</td></tr>
+        <tr><th>Expenses</th><th class="num">Amount</th></tr>
+        <tr><td>Cost of ingredients</td><td class="num">$3,000</td></tr>
+        <tr><td>Rent</td><td class="num">$1,200</td></tr>
+        <tr><td>Wages</td><td class="num">$2,500</td></tr>
+        <tr><td>Utilities</td><td class="num">$300</td></tr>
+        <tr><td>Marketing</td><td class="num">$500</td></tr>
+      </table>
+      <div class="field-row">
+        <div class="field"><label for="l2-rev">Total revenue ($)</label><input type="number" id="l2-rev" placeholder="e.g. 13000"></div>
+        <div class="field"><label for="l2-exp">Total expenses ($)</label><input type="number" id="l2-exp" placeholder="e.g. 7500"></div>
+        <div class="field"><label for="l2-ni">Net income ($)</label><input type="number" id="l2-ni" placeholder="e.g. 5500"></div>
+      </div>
+      <div class="actions"><button class="btn" onclick="checkLevel2()">Check my income statement</button></div>
+      <div class="feedback" id="feedback-l2"></div>
+      <div class="actions" id="l2-continue" style="display:none;"><button class="btn secondary" onclick="goToLevel(3)">Continue to Week 3 →</button></div>
+    </div>
+  `;
+  container.appendChild(div);
+  renderChain('chain-2', 1);
+}
+function checkLevel2(){
+  const rev = parseFloat(document.getElementById('l2-rev').value);
+  const exp = parseFloat(document.getElementById('l2-exp').value);
+  const ni = parseFloat(document.getElementById('l2-ni').value);
+  const ok = within(rev,13000,10) && within(exp,7500,10) && within(ni,5500,10);
+  const fb = document.getElementById('feedback-l2');
+  fb.classList.remove('correct','incorrect'); fb.classList.add('show', ok?'correct':'incorrect');
+  if(ok){
+    fb.innerHTML = `<strong>Correct.</strong> Total revenue = $12,000 + $1,000 = <strong>$13,000</strong>. Total expenses = $3,000 + $1,200 + $2,500 + $300 + $500 = <strong>$7,500</strong>. Net income = $13,000 − $7,500 = <strong>$5,500</strong>. Hold onto that $5,500 — it's the first number that carries into next week's statement.`;
+    recordResult('Income statement', true, 16);
+  } else {
+    fb.innerHTML = `<strong>Not quite.</strong> Total revenue = $12,000 + $1,000 = <strong>$13,000</strong>. Total expenses = $3,000 + $1,200 + $2,500 + $300 + $500 = <strong>$7,500</strong>. Net income = Revenue − Expenses = $13,000 − $7,500 = <strong>$5,500</strong>.`;
+    recordResult('Income statement', false, 5);
+  }
+  document.getElementById('l2-continue').style.display='flex';
+}
+
+/* ================= LEVEL 3: Statement of Owner's Equity ================= */
+function renderLevel3(){
+  const container = document.getElementById('levels-container');
+  const div = document.createElement('div');
+  div.className='screen'; div.id='screen-level-3';
+  div.innerHTML = `
+    <div class="card">
+      <div class="level-tag">Week 3 · Statement of Owner's Equity</div>
+      <h2 class="level-title">Rolling the owner's stake forward</h2>
+      <div class="chain-wrap" id="chain-3"></div>
+      <div class="scenario">This statement takes equity at the start of the month, adds what the business earned, and subtracts anything the owner took out.</div>
+      <table class="stmt-table">
+        <tr><td>Beginning Owner's Equity</td><td class="num">$10,000</td></tr>
+        <tr><td>Add: Net income (from Week 2)</td><td class="num">$5,500</td></tr>
+        <tr><td>Less: Owner's withdrawals</td><td class="num">($1,000)</td></tr>
+        <tr class="total"><td>Ending Owner's Equity</td><td class="num">?</td></tr>
+      </table>
+      <div class="field-row">
+        <div class="field"><label for="l3-equity">Ending Owner's Equity ($)</label><input type="number" id="l3-equity" placeholder="e.g. 14500"></div>
+      </div>
+      <div class="actions"><button class="btn" onclick="checkLevel3()">Check my answer</button></div>
+      <div class="feedback" id="feedback-l3"></div>
+      <div class="actions" id="l3-continue" style="display:none;"><button class="btn secondary" onclick="goToLevel(4)">Continue to Week 4 →</button></div>
+    </div>
+  `;
+  container.appendChild(div);
+  renderChain('chain-3', 2);
+}
+function checkLevel3(){
+  const eq = parseFloat(document.getElementById('l3-equity').value);
+  const ok = within(eq, 14500, 10);
+  const fb = document.getElementById('feedback-l3');
+  fb.classList.remove('correct','incorrect'); fb.classList.add('show', ok?'correct':'incorrect');
+  if(ok){
+    fb.innerHTML = `<strong>Correct.</strong> Ending equity = Beginning equity + Net income − Withdrawals = $10,000 + $5,500 − $1,000 = <strong>$14,500</strong>. That $14,500 becomes the Equity line on next week's balance sheet.`;
+    recordResult("Statement of owner's equity", true, 10);
+  } else {
+    fb.classList.add('incorrect');
+    fb.innerHTML = `<strong>Not quite.</strong> Ending equity = Beginning equity + Net income − Withdrawals = $10,000 + $5,500 − $1,000 = <strong>$14,500</strong>.`;
+    recordResult("Statement of owner's equity", false, 3);
+  }
+  document.getElementById('l3-continue').style.display='flex';
+}
+
+/* ================= LEVEL 4: Balance Sheet ================= */
+function renderLevel4(){
+  const container = document.getElementById('levels-container');
+  const div = document.createElement('div');
+  div.className='screen'; div.id='screen-level-4';
+  div.innerHTML = `
+    <div class="card">
+      <div class="level-tag">Week 4 · The Balance Sheet</div>
+      <h2 class="level-title">A snapshot at month-end</h2>
+      <div class="chain-wrap" id="chain-4"></div>
+      <div class="scenario">A classified balance sheet splits assets and liabilities into current (converts to cash or comes due within a year) and long-term. Sort these six accounts first.</div>
+      <ul class="costlist" id="sort-list-4"></ul>
+      <div class="actions"><button class="btn" id="check-sort-btn-4" onclick="checkSort4()" disabled>Check my sorting</button></div>
+      <div class="feedback" id="feedback-sort-4"></div>
+    </div>
+
+    <div class="card" id="card-l4-numbers" style="display:none;">
+      <h2 class="level-title" style="font-size:19px;">Build the balance sheet</h2>
+      <table class="stmt-table">
+        <tr><th>Assets</th><th class="num">Amount</th></tr>
+        <tr><td>Cash</td><td class="num">$9,000</td></tr>
+        <tr><td>Accounts Receivable</td><td class="num">$1,500</td></tr>
+        <tr><td>Supplies</td><td class="num">$1,000</td></tr>
+        <tr><td>Equipment</td><td class="num">$7,000</td></tr>
+        <tr><th>Liabilities</th><th class="num">Amount</th></tr>
+        <tr><td>Accounts Payable</td><td class="num">$2,000</td></tr>
+        <tr><td>Loan Payable</td><td class="num">$2,000</td></tr>
+        <tr><th>Equity</th><th class="num">Amount</th></tr>
+        <tr><td>Owner's Equity (from Week 3)</td><td class="num">$14,500</td></tr>
+      </table>
+      <div class="field-row">
+        <div class="field"><label for="l4-assets">Total assets ($)</label><input type="number" id="l4-assets" placeholder="e.g. 18500"></div>
+        <div class="field"><label for="l4-liabeq">Total liabilities + equity ($)</label><input type="number" id="l4-liabeq" placeholder="e.g. 18500"></div>
+      </div>
+      <div class="actions"><button class="btn" onclick="checkLevel4Numbers()">Check my balance sheet</button></div>
+      <div class="feedback" id="feedback-l4-numbers"></div>
+      <div class="actions" id="l4-continue" style="display:none;"><button class="btn secondary" onclick="goToLevel(5)">Continue to Week 5 →</button></div>
+    </div>
+  `;
+  container.appendChild(div);
+  renderChain('chain-4', 3);
+
+  const items = [
+    {name:'Cash', type:'ca'},
+    {name:'Accounts Receivable', type:'ca'},
+    {name:'Supplies', type:'ca'},
+    {name:'Equipment', type:'la'},
+    {name:'Accounts Payable', type:'cl'},
+    {name:'Loan Payable (due in 2 years)', type:'ll'}
+  ];
+  const labels = {ca:'Current Asset', la:'Long-Term Asset', cl:'Current Liability', ll:'Long-Term Liability'};
+  const list = div.querySelector('#sort-list-4');
+  window.l4Answers = {}; window.l4Truth = items.map(it=>it.type);
+  items.forEach((item,i)=>{
+    const li = document.createElement('li');
+    li.className='costitem';
+    let btns = '';
+    Object.keys(labels).forEach((key,k)=>{
+      btns += `<button type="button" class="toggle-btn" data-type="${key}" onclick="setSort4(${i},'${key}','${item.type}')">${labels[key]}</button>`;
+    });
+    li.innerHTML = `<span class="name">${item.name}</span><div class="toggle-group">${btns}</div>`;
+    list.appendChild(li);
+  });
+}
+function setSort4(i, chosen, truth){
+  window.l4Answers[i] = {chosen, truth};
+  const list = document.getElementById('sort-list-4');
+  const btns = list.children[i].querySelectorAll('.toggle-btn');
+  const order = ['ca','la','cl','ll'];
+  btns.forEach(b=>b.classList.remove('sel-1','sel-2','sel-3','sel-4'));
+  const idx = order.indexOf(chosen);
+  [...btns].find(b=>b.dataset.type===chosen).classList.add('sel-'+(idx+1));
+  const allAnswered = Object.keys(window.l4Answers).length === window.l4Truth.length;
+  document.getElementById('check-sort-btn-4').disabled = !allAnswered;
+}
+function checkSort4(){
+  let correct=0;
+  Object.values(window.l4Answers).forEach(a=>{ if(a.chosen===a.truth) correct++; });
+  const total = window.l4Truth.length;
+  const fb = document.getElementById('feedback-sort-4');
+  fb.classList.remove('correct','incorrect'); fb.classList.add('show', correct===total?'correct':'incorrect');
+  if(correct===total){
+    fb.innerHTML = `<strong>All six correct.</strong> Cash, Accounts Receivable, and Supplies will convert to cash or be used up within a year — current assets. Equipment sticks around for years — long-term. Accounts Payable is due soon — current liability. The loan isn't due for two years — long-term liability.`;
+    recordResult('Balance sheet classification', true, 12);
+  } else {
+    fb.innerHTML = `<strong>${correct} of ${total} correct.</strong> Ask "will this turn into cash, or come due, within a year?" If yes, it's current. If not, it's long-term. Your picks are still above to revise.`;
+    recordResult('Balance sheet classification', false, 4);
+  }
+  document.getElementById('card-l4-numbers').style.display='block';
+}
+function checkLevel4Numbers(){
+  const assets = parseFloat(document.getElementById('l4-assets').value);
+  const liabeq = parseFloat(document.getElementById('l4-liabeq').value);
+  const ok = within(assets, 18500, 10) && within(liabeq, 18500, 10);
+  const fb = document.getElementById('feedback-l4-numbers');
+  fb.classList.remove('correct','incorrect'); fb.classList.add('show', ok?'correct':'incorrect');
+  if(ok){
+    fb.innerHTML = `<strong>It balances.</strong> Total assets = $9,000 + $1,500 + $1,000 + $7,000 = <strong>$18,500</strong>. Total liabilities + equity = $2,000 + $2,000 + $14,500 = <strong>$18,500</strong>. Assets = Liabilities + Equity — the balance sheet is proven.`;
+    recordResult('Balance sheet totals', true, 12);
+  } else {
+    fb.innerHTML = `<strong>Not quite.</strong> Total assets = $9,000 + $1,500 + $1,000 + $7,000 = <strong>$18,500</strong>. Total liabilities + equity = $2,000 + $2,000 + $14,500 = <strong>$18,500</strong>. These two totals must always match.`;
+    recordResult('Balance sheet totals', false, 4);
+  }
+  document.getElementById('l4-continue').style.display='flex';
+}
+
+/* ================= LEVEL 5: Statement of Cash Flows ================= */
+function renderLevel5(){
+  const container = document.getElementById('levels-container');
+  const div = document.createElement('div');
+  div.className='screen'; div.id='screen-level-5';
+  div.innerHTML = `
+    <div class="card">
+      <div class="level-tag">Week 5 · Statement of Cash Flows</div>
+      <h2 class="level-title">Where did the cash actually come from?</h2>
+      <div class="chain-wrap" id="chain-5"></div>
+      <div class="scenario">Net income doesn't equal cash — this statement explains the movement in cash itself, grouped into three activities. Sort these cash events first.</div>
+      <ul class="costlist" id="sort-list-5"></ul>
+      <div class="actions"><button class="btn" id="check-sort-btn-5" onclick="checkSort5()" disabled>Check my sorting</button></div>
+      <div class="feedback" id="feedback-sort-5"></div>
+    </div>
+
+    <div class="card" id="card-l5-numbers" style="display:none;">
+      <h2 class="level-title" style="font-size:19px;">Tie it all together</h2>
+      <table class="stmt-table">
+        <tr><td>Cash received from customers</td><td class="num">$11,500</td></tr>
+        <tr><td>Cash paid for operating expenses</td><td class="num">($7,500)</td></tr>
+        <tr><td>Cash paid to purchase equipment</td><td class="num">($2,000)</td></tr>
+        <tr><td>Cash borrowed from the bank</td><td class="num">$2,000</td></tr>
+        <tr><td>Cash paid to the owner</td><td class="num">($1,000)</td></tr>
+        <tr><td>Beginning cash balance</td><td class="num">$6,000</td></tr>
+      </table>
+      <p style="font-size:13.5px; color:#6b5d50;">Note: cash collected and cash paid differ slightly from the accrual-basis income statement, since not every sale has been collected yet and not every bill has been paid — that's normal.</p>
+      <div class="field-row">
+        <div class="field"><label for="l5-op">Net cash from operating ($)</label><input type="number" id="l5-op" placeholder="e.g. 4000"></div>
+        <div class="field"><label for="l5-net">Net increase in cash ($)</label><input type="number" id="l5-net" placeholder="e.g. 3000"></div>
+        <div class="field"><label for="l5-end">Ending cash balance ($)</label><input type="number" id="l5-end" placeholder="e.g. 9000"></div>
+      </div>
+      <div class="actions"><button class="btn" onclick="checkLevel5()">Check my statement of cash flows</button></div>
+      <div class="feedback" id="feedback-l5"></div>
+      <div class="actions" id="l5-continue" style="display:none;"><button class="btn secondary" onclick="finishGame()">See month-end results →</button></div>
+    </div>
+  `;
+  container.appendChild(div);
+  renderChain('chain-5', 4);
+
+  const items = [
+    {name:'Cash received from customers', type:'op'},
+    {name:'Cash paid for operating expenses', type:'op'},
+    {name:'Cash paid to purchase equipment', type:'inv'},
+    {name:'Cash borrowed from the bank', type:'fin'},
+    {name:'Cash paid to the owner (withdrawal)', type:'fin'}
+  ];
+  const labels = {op:'Operating', inv:'Investing', fin:'Financing'};
+  const list = div.querySelector('#sort-list-5');
+  window.l5Answers = {}; window.l5Truth = items.map(it=>it.type);
+  items.forEach((item,i)=>{
+    const li = document.createElement('li');
+    li.className='costitem';
+    let btns = '';
+    Object.keys(labels).forEach((key)=>{
+      btns += `<button type="button" class="toggle-btn" data-type="${key}" onclick="setSort5(${i},'${key}','${item.type}')">${labels[key]}</button>`;
+    });
+    li.innerHTML = `<span class="name">${item.name}</span><div class="toggle-group">${btns}</div>`;
+    list.appendChild(li);
+  });
+}
+function setSort5(i, chosen, truth){
+  window.l5Answers[i] = {chosen, truth};
+  const list = document.getElementById('sort-list-5');
+  const btns = list.children[i].querySelectorAll('.toggle-btn');
+  const order = ['op','inv','fin'];
+  btns.forEach(b=>b.classList.remove('sel-1','sel-2','sel-3'));
+  const idx = order.indexOf(chosen);
+  [...btns].find(b=>b.dataset.type===chosen).classList.add('sel-'+(idx+1));
+  const allAnswered = Object.keys(window.l5Answers).length === window.l5Truth.length;
+  document.getElementById('check-sort-btn-5').disabled = !allAnswered;
+}
+function checkSort5(){
+  let correct=0;
+  Object.values(window.l5Answers).forEach(a=>{ if(a.chosen===a.truth) correct++; });
+  const total = window.l5Truth.length;
+  const fb = document.getElementById('feedback-sort-5');
+  fb.classList.remove('correct','incorrect'); fb.classList.add('show', correct===total?'correct':'incorrect');
+  if(correct===total){
+    fb.innerHTML = `<strong>All five correct.</strong> Cash from customers and cash paid for day-to-day expenses are Operating activities — the cart's core business. Buying equipment is Investing. Borrowing from the bank and paying the owner are Financing — they involve lenders and the owner, not customers.`;
+    recordResult('Cash flow classification', true, 12);
+  } else {
+    fb.innerHTML = `<strong>${correct} of ${total} correct.</strong> Operating = day-to-day business with customers and suppliers. Investing = buying or selling long-term assets. Financing = cash to/from lenders and owners. Your picks are still above to revise.`;
+    recordResult('Cash flow classification', false, 4);
+  }
+  document.getElementById('card-l5-numbers').style.display='block';
+}
+function checkLevel5(){
+  const op = parseFloat(document.getElementById('l5-op').value);
+  const net = parseFloat(document.getElementById('l5-net').value);
+  const end = parseFloat(document.getElementById('l5-end').value);
+  const ok = within(op,4000,10) && within(net,3000,10) && within(end,9000,10);
+  const fb = document.getElementById('feedback-l5');
+  fb.classList.remove('correct','incorrect'); fb.classList.add('show', ok?'correct':'incorrect');
+  if(ok){
+    fb.innerHTML = `<strong>The books tie out.</strong> Net cash from operating = $11,500 − $7,500 = <strong>$4,000</strong>. Adding investing (−$2,000) and financing (+$2,000 − $1,000 = +$1,000): $4,000 − $2,000 + $1,000 = <strong>$3,000</strong> net increase. Beginning cash $6,000 + $3,000 = <strong>$9,000</strong> ending cash — which matches the Cash balance on Week 4's balance sheet exactly. That match is what proves the whole month closes cleanly.`;
+    recordResult('Statement of cash flows', true, 26);
+  } else {
+    fb.innerHTML = `<strong>Not quite.</strong> Operating = $11,500 − $7,500 = <strong>$4,000</strong>. Net change in cash = $4,000 (operating) − $2,000 (investing) + $1,000 (financing, i.e. $2,000 borrowed − $1,000 withdrawn) = <strong>$3,000</strong>. Ending cash = $6,000 beginning + $3,000 = <strong>$9,000</strong> — the same figure that sits on the balance sheet.`;
+    recordResult('Statement of cash flows', false, 8);
+  }
+  document.getElementById('l5-continue').style.display='flex';
+}
+
+/* ================= navigation ================= */
+const renderers = {1:renderLevel1, 2:renderLevel2, 3:renderLevel3, 4:renderLevel4, 5:renderLevel5};
+function goToLevel(n){ state.level=n; renderLevel(n); updateHeader(); }
+function renderLevel(n){
+  if(!document.getElementById('screen-level-'+n)) renderers[n]();
+  showScreen('screen-level-'+n);
+}
+function finishGame(){
+  state.level = TOTAL_LEVELS+1;
+  document.getElementById('final-score').textContent = state.score;
+  const msgEl = document.getElementById('results-message');
+  let msg;
+  if(state.score>=90) msg = "The month closes perfectly. You can move fluidly between all four statements and see exactly how they connect.";
+  else if(state.score>=70) msg = "Solid close. Most of the statement logic landed — worth a second pass on whichever week gave you trouble.";
+  else msg = "The books are open, but a few statements don't tie out yet. Revisit the cheat sheet below before your next close.";
+  msgEl.textContent = msg;
+  const badgeRow = document.getElementById('badge-row');
+  badgeRow.innerHTML='';
+  state.results.forEach(r=>{
+    const b = document.createElement('span');
+    b.className = 'badge'+(r.ok?'':' miss');
+    b.textContent = (r.ok?'✓ ':'↻ ')+r.label;
+    badgeRow.appendChild(b);
+  });
+  showScreen('screen-results');
+  updateHeader();
+}
+</script>
+</body>
+</html>
